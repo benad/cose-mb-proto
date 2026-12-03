@@ -1,5 +1,5 @@
 import "@knadh/oat";
-import { type AztecPng, encodeAztecPng } from "../aztec.ts";
+import { encodeQrPng, type QrPng } from "../qr.ts";
 import {
   exportPublicCoseKey,
   fromBase64,
@@ -20,7 +20,7 @@ import {
   integer,
   normalizePublicKey,
 } from "../message.ts";
-import { decodeBrowserAztec } from "./image.ts";
+import { decodeBrowserQr } from "./image.ts";
 
 function element(id: string): HTMLElement {
   const found = document.getElementById(id);
@@ -181,13 +181,13 @@ function controls(disabled: boolean): void {
 
 function updateExportFormat(): void {
   const raw = select("export-format").value !== "profile1";
-  const aztec = select("export-output-format").value === "aztec";
+  const qr = select("export-output-format").value === "qr";
   const transport = element("export-transport");
   if (!(transport instanceof HTMLFieldSetElement)) {
     throw new Error("Expected export transport fieldset");
   }
-  transport.hidden = raw || aztec;
-  transport.disabled = raw || aztec || busy;
+  transport.hidden = raw || qr;
+  transport.disabled = raw || qr || busy;
   select("export-output-format").hidden = raw;
   select("export-output-format").disabled = raw || busy;
   element("export-cose-output").hidden =
@@ -196,14 +196,14 @@ function updateExportFormat(): void {
 }
 
 function updateEncryptTransport(): void {
-  const aztec = select("encrypt-output-format").value === "aztec";
+  const qr = select("encrypt-output-format").value === "qr";
   for (
     const transport of document.querySelectorAll<HTMLFieldSetElement>(
       "#encrypt [data-c1-transport]",
     )
   ) {
-    transport.hidden = aztec;
-    transport.disabled = aztec || busy;
+    transport.hidden = qr;
+    transport.disabled = qr || busy;
   }
 }
 
@@ -234,15 +234,15 @@ function renderFragments(
   }
 }
 
-function renderAztec(
+function renderQr(
   containerId: string,
   filename: string,
-  image: AztecPng,
+  image: QrPng,
 ): void {
   const preview = document.createElement("img");
-  preview.className = "aztec-preview";
+  preview.className = "qr-preview";
   preview.src = image.dataUrl;
-  preview.alt = "Encoded Aztec barcode";
+  preview.alt = "Encoded QR code";
   preview.width = image.width;
   preview.height = image.height;
   const details = document.createElement("p");
@@ -261,7 +261,7 @@ function clearImageInput(id: string): void {
   textarea(id).required = true;
   element(`${id}-image-status`).textContent = "";
   const picker = document.querySelector<HTMLInputElement>(
-    `[data-aztec-image="${id}"]`,
+    `[data-qr-image="${id}"]`,
   );
   if (picker) picker.value = "";
 }
@@ -270,8 +270,7 @@ function setImageInput(id: string, loaded: LoadedImage): void {
   loadedImages.set(id, loaded);
   textarea(id).value = "";
   textarea(id).required = false;
-  element(`${id}-image-status`).textContent =
-    `${loaded.name}: Aztec code loaded.`;
+  element(`${id}-image-status`).textContent = `${loaded.name}: QR code loaded.`;
 }
 
 function commandForInput(id: string): string {
@@ -292,18 +291,18 @@ async function acceptImage(
   clearImageInput(id);
   const version = imageLoadVersions.get(id) ?? 0;
   clearResult(command);
-  status(command, "Reading Aztec image...");
+  status(command, "Reading QR image...");
   try {
-    const bytes = await decodeBrowserAztec(blob);
+    const bytes = await decodeBrowserQr(blob);
     if (imageLoadVersions.get(id) !== version) return;
     setImageInput(id, { bytes, name });
-    status(command, "Aztec image loaded.");
+    status(command, "QR image loaded.");
   } catch (error) {
     if (imageLoadVersions.get(id) !== version) return;
     clearImageInput(id);
     status(
       command,
-      error instanceof Error ? error.message : "Unable to read Aztec image",
+      error instanceof Error ? error.message : "Unable to read QR image",
       true,
     );
   }
@@ -405,11 +404,11 @@ submit("export", async () => {
   const privateKey = keyInput("export-private");
   const format = select("export-format").value;
   if (format === "profile1") {
-    if (select("export-output-format").value === "aztec") {
-      renderAztec(
+    if (select("export-output-format").value === "qr") {
+      renderQr(
         "public-output",
         "cose-mb-public-key.png",
-        await encodeAztecPng(await exportPublicKeyProfile(privateKey)),
+        await encodeQrPng(await exportPublicKeyProfile(privateKey)),
       );
     } else {
       renderFragments(
@@ -445,11 +444,11 @@ submit("encrypt", async () => {
   const message = textarea("encrypt-message").value;
   const privateKey = keyInput("encrypt-private");
   const recipient = publicKeyInput("encrypt-recipient");
-  if (select("encrypt-output-format").value === "aztec") {
-    renderAztec(
+  if (select("encrypt-output-format").value === "qr") {
+    renderQr(
       "encrypted-output",
       "cose-mb-message.png",
-      await encodeAztecPng(
+      await encodeQrPng(
         await encryptMessageProfile(
           message,
           privateKey,
@@ -516,11 +515,11 @@ select("encrypt-output-format").addEventListener("change", () => {
 
 for (
   const picker of document.querySelectorAll<HTMLInputElement>(
-    "[data-aztec-image]",
+    "[data-qr-image]",
   )
 ) {
-  const id = picker.dataset.aztecImage;
-  if (!id) throw new Error("Aztec file input is missing its target");
+  const id = picker.dataset.qrImage;
+  if (!id) throw new Error("QR file input is missing its target");
   picker.addEventListener("change", () => {
     const file = picker.files?.[0];
     if (file) void acceptImage(id, file, file.name);
