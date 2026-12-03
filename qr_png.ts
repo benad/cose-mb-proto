@@ -1,20 +1,20 @@
 import { convertIndexedToRgb, decode, hasPngSignature } from "fast-png";
 import {
-  decodeAztecImage,
+  decodeQrImage,
   isPng,
   maxImageBytes,
   maxImageDimension,
   maxImagePixels,
   type RgbaImage,
   validateRgbaImage,
-} from "./aztec.ts";
+} from "./qr.ts";
 
 function pngDimensions(bytes: Uint8Array): void {
   if (bytes.length > maxImageBytes) {
     throw new Error("PNG exceeds the supported image-size limit");
   }
   if (!hasPngSignature(bytes) || bytes.length < 33) {
-    throw new Error("Expected a PNG Aztec image");
+    throw new Error("Expected a PNG QR image");
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (
@@ -142,9 +142,9 @@ function pngToRgba(bytes: Uint8Array): RgbaImage {
   return { data: rgba, width: decoded.width, height: decoded.height };
 }
 
-export function decodeAztecPng(bytes: Uint8Array): Uint8Array {
-  if (!isPng(bytes)) throw new Error("Expected a PNG Aztec image");
+export function decodeQrPng(bytes: Uint8Array): Uint8Array {
+  if (!isPng(bytes)) throw new Error("Expected a PNG QR image");
   const image = pngToRgba(bytes);
   validateRgbaImage(image);
-  return decodeAztecImage(image);
+  return decodeQrImage(image);
 }

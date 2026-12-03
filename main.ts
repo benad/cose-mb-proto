@@ -1,6 +1,6 @@
 import { exportPublicCoseKey, generateCoseKey, keyToJwk } from "./cose.ts";
-import { encodeAztecPng, isPng } from "./aztec.ts";
-import { decodeAztecPng } from "./aztec_png.ts";
+import { encodeQrPng, isPng } from "./qr.ts";
+import { decodeQrPng } from "./qr_png.ts";
 import {
   decodeProfileBytes,
   decryptMessageProfile,
@@ -75,19 +75,19 @@ const commands = {
 };
 
 const help = `Usage:
-  generate --private PATH --public PATH [--public-format profile1|cose|jwk] [--output-format text|aztec]
-  export-public --private PATH --out PATH [--public-format profile1|cose|jwk] [--output-format text|aztec]
+  generate --private PATH --public PATH [--public-format profile1|cose|jwk] [--output-format text|qr]
+  export-public --private PATH --out PATH [--public-format profile1|cose|jwk] [--output-format text|qr]
     C1 profile-1 exports also accept --subject TEXT, --crc32, --fragment-size CHARACTERS, --encoding 0|1|2.
   encrypt --sender-private PATH --recipient-public PATH (--in TEXT_FILE | --text MESSAGE) --out OUTPUT_FILE
     [--subject TEXT] [--crc32] [--reply-to-epoch SECONDS --reply-to-id INTEGER] [--fragment-size CHARACTERS] [--encoding 0|1|2]
-    [--compression off|deflate|auto] [--epk-compressed true|false] [--output-format text|aztec]
+    [--compression off|deflate|auto] [--epk-compressed true|false] [--output-format text|qr]
   decrypt --recipient-private PATH --sender-public PATH --in INPUT_FILE [--out TEXT_FILE] [--json]
 
 Use --help for help. Existing output files are never overwritten.
 Public exports default to profile1 text. Raw COSE CBOR and JWK are explicit alternatives.
-Profile-1 public exports and encrypted messages accept --output-format text|aztec.
+Profile-1 public exports and encrypted messages accept --output-format text|qr.
 Public inputs accept profile1 fragments, raw COSE_Key CBOR or JWK JSON.
-Aztec PNG inputs are detected automatically for public keys and encrypted messages.
+QR PNG inputs are detected automatically for public keys and encrypted messages.
 Private generation produces raw COSE_Key CBOR; private inputs may also be JWK JSON.
 Text encoding defaults to 0 (base64url); 1 selects Z85 and 2 selects Base2048.
 Fragment size includes headers; default 0 emits one unlimited fragment.
@@ -189,16 +189,16 @@ export async function main(args: string[] = Deno.args): Promise<void> {
     encoding: options.has("encoding") ? numeric("encoding") as 0 | 1 | 2 : 0,
     ...(options.has("subject") ? { subject: option("subject") } : {}),
   });
-  const outputFormat = (): "text" | "aztec" => {
+  const outputFormat = (): "text" | "qr" => {
     const format = options.get("output-format") ?? "text";
-    if (format !== "text" && format !== "aztec") {
-      throw new Error("--output-format must be text or aztec");
+    if (format !== "text" && format !== "qr") {
+      throw new Error("--output-format must be text or qr");
     }
     return format;
   };
   const publicKeyInput = (input: Uint8Array): Uint8Array =>
     isPng(input)
-      ? decodeProfileBytes(decodeAztecPng(input), 1)
+      ? decodeProfileBytes(decodeQrPng(input), 1)
       : normalizePublicKey(input);
   const publicOutput = async (privateKey: Uint8Array): Promise<Uint8Array> => {
     const format = options.get("public-format") ?? "profile1";
@@ -215,10 +215,10 @@ export async function main(args: string[] = Deno.args): Promise<void> {
         "Public export transport options require --public-format profile1",
       );
     }
-    if (outputFormat() === "aztec") {
+    if (outputFormat() === "qr") {
       if (format !== "profile1") {
         throw new Error(
-          "--output-format aztec requires --public-format profile1",
+          "--output-format qr requires --public-format profile1",
         );
       }
       if (
@@ -227,10 +227,10 @@ export async function main(args: string[] = Deno.args): Promise<void> {
         )
       ) {
         throw new Error(
-          "C1 header and fragment options do not apply to Aztec output",
+          "C1 header and fragment options do not apply to QR output",
         );
       }
-      return (await encodeAztecPng(
+      return (await encodeQrPng(
         await exportPublicKeyProfile(privateKey),
       )).bytes;
     }
@@ -311,17 +311,17 @@ export async function main(args: string[] = Deno.args): Promise<void> {
         await Deno.readFile(option("recipient-public")),
       );
       let encrypted: Uint8Array;
-      if (outputFormat() === "aztec") {
+      if (outputFormat() === "qr") {
         if (
           ["subject", "crc32", "fragment-size", "encoding"].some((name) =>
             options.has(name)
           )
         ) {
           throw new Error(
-            "C1 header and fragment options do not apply to Aztec output",
+            "C1 header and fragment options do not apply to QR output",
           );
         }
-        encrypted = (await encodeAztecPng(
+        encrypted = (await encodeQrPng(
           await encryptMessageProfile(
             message,
             senderPrivate,
@@ -357,7 +357,7 @@ export async function main(args: string[] = Deno.args): Promise<void> {
       );
       const message = isPng(input)
         ? await decryptMessageProfile(
-          decodeAztecPng(input),
+          decodeQrPng(input),
           recipientPrivate,
           senderPublic,
         )

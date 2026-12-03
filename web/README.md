@@ -13,14 +13,14 @@ See the [shared security notes](../README.md#security) before using real keys or
 
 For [C1 text](../Encoded%20Message%20to%20Text.md), public exports and encrypted messages offer encoding `0` (base64url), `1` (Z85), or `2` (Base2048), plus optional subject and CRC32 and a fragment size. Base64url remains the default. The default fragment size is 280 characters; presets include Threads (500), Bluesky (300), Mastodon (500), and unlimited (0), alongside a custom size. Each fragment has its own **Copy** button, which does not include visual wrapping. Paste all fragments into the matching input in any order; receiving automatically accepts all three encodings.
 
-For [Aztec images](../Encoded%20Message%20to%20Image.md), select **Aztec PNG** and use **Download PNG**. To read an Aztec image, select a file, paste it from the clipboard, or drop it on the corresponding input. Image mode hides C1 controls; reply metadata is available in both transports. Raw public exports have no transport controls.
+For [QR images](../Encoded%20Message%20to%20Image.md), select **QR PNG** and use **Download PNG**. To read a QR image, select a file, paste it from the clipboard, or drop it on the corresponding input. Image mode uses error-correction level Q and hides C1 controls; reply metadata is available in both transports. A single QR image must contain the complete object, so oversized payloads are rejected. Raw public exports have no transport controls.
 
 Changing inputs clears affected results. If clipboard access is unavailable, select the output and copy it manually.
 
 ## Exchange files with the CLI
 
 - **C1 keys and messages:** Paste complete web fragments into a UTF-8 file for the CLI, or paste a CLI fragment file directly into the web page. Do not run these files through `base64`.
-- **Aztec images:** Use downloaded PNGs directly with `--recipient-public`, `--sender-public`, or `decrypt --in`; select, paste, or drop CLI-generated PNGs in the web page.
+- **QR images:** Use downloaded PNGs directly with `--recipient-public`, `--sender-public`, or `decrypt --in`; select, paste, or drop CLI-generated PNGs in the web page. Use C1 text fragments when an object does not fit one QR symbol.
 - **Raw keys:** Paste JWK JSON as-is. For raw COSE_Key CBOR, use `base64 local/alice-private.cbor` to get browser input. For the reverse direction, save the browser's base64 output to a text file and decode it:
 
   ```sh

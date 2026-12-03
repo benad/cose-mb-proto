@@ -19,7 +19,7 @@
     label { display: block; margin-block: 1rem .5rem; }
     footer { margin-block-start: 2rem; }
     dialog { max-width: 32rem; }
-    .aztec-preview { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+    .qr-preview { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
     .image-input-status { min-height: 1.5rem; }
     .image-drop-active { outline: .2rem solid #1677ff; outline-offset: .15rem; }
   </style>
@@ -67,7 +67,7 @@
         <label for="export-output-format">Profile-1 transport</label>
         <select id="export-output-format">
           <option value="text" selected>C1 text fragments</option>
-          <option value="aztec">Aztec PNG</option>
+          <option value="qr">QR PNG</option>
         </select>
         <fieldset id="export-transport">
           <legend>Profile-1 text encoding</legend>
@@ -110,13 +110,13 @@
         <textarea id="encrypt-private" data-private required rows="5" spellcheck="false"></textarea>
         <label for="encrypt-recipient">Recipient's public key: profile-1 fragments (preferred), base64 COSE_Key or JWK JSON</label>
         <textarea id="encrypt-recipient" required rows="4" spellcheck="false"></textarea>
-        <label for="encrypt-recipient-image">Or load, paste, or drop a profile-1 Aztec image</label>
-        <input id="encrypt-recipient-image" data-aztec-image="encrypt-recipient" type="file" accept="image/*">
+        <label for="encrypt-recipient-image">Or load, paste, or drop a profile-1 QR image</label>
+        <input id="encrypt-recipient-image" data-qr-image="encrypt-recipient" type="file" accept="image/*">
         <p id="encrypt-recipient-image-status" class="image-input-status" role="status"></p>
         <label for="encrypt-output-format">Encrypted-message transport</label>
         <select id="encrypt-output-format">
           <option value="text" selected>C1 text fragments</option>
-          <option value="aztec">Aztec PNG</option>
+          <option value="qr">QR PNG</option>
         </select>
         <fieldset data-c1-transport>
           <legend>C1 header options</legend>
@@ -160,13 +160,13 @@
       <form id="decrypt" autocomplete="off">
         <label for="decrypt-message">C1 message fragments (any order; body line breaks are allowed)</label>
         <textarea id="decrypt-message" required rows="7" spellcheck="false"></textarea>
-        <label for="decrypt-message-image">Or load, paste, or drop an Aztec message image</label>
-        <input id="decrypt-message-image" data-aztec-image="decrypt-message" type="file" accept="image/*">
+        <label for="decrypt-message-image">Or load, paste, or drop a QR message image</label>
+        <input id="decrypt-message-image" data-qr-image="decrypt-message" type="file" accept="image/*">
         <p id="decrypt-message-image-status" class="image-input-status" role="status"></p>
         <label for="decrypt-sender">Sender's public key: profile-1 fragments (preferred), base64 COSE_Key or JWK JSON</label>
         <textarea id="decrypt-sender" required rows="4" spellcheck="false"></textarea>
-        <label for="decrypt-sender-image">Or load, paste, or drop a profile-1 Aztec image</label>
-        <input id="decrypt-sender-image" data-aztec-image="decrypt-sender" type="file" accept="image/*">
+        <label for="decrypt-sender-image">Or load, paste, or drop a profile-1 QR image</label>
+        <input id="decrypt-sender-image" data-qr-image="decrypt-sender" type="file" accept="image/*">
         <p id="decrypt-sender-image-status" class="image-input-status" role="status"></p>
         <label for="decrypt-private">Recipient's private keypair: base64 COSE_Key or plain JWK JSON</label>
         <textarea id="decrypt-private" data-private required rows="5" spellcheck="false"></textarea>

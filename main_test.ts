@@ -7,8 +7,8 @@ import { webcrypto } from "node:crypto";
 import { encode as independentEncode } from "cborg";
 import { Tag } from "cbor2";
 import { fromBase64, keyToJwk, toBase64 } from "./cose.ts";
-import { encodeAztecPng } from "./aztec.ts";
-import { decodeAztecPng } from "./aztec_png.ts";
+import { encodeQrPng } from "./qr.ts";
+import { decodeQrPng } from "./qr_png.ts";
 import { decodeFragments, encodeFragments } from "./message.ts";
 import {
   decodeCbor,
@@ -982,8 +982,8 @@ Deno.test("CLI round-trips files and text options without clobbering outputs or 
   }
 });
 
-Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "cose-cli-aztec-" });
+Deno.test("CLI round-trips profile-1 and profile-2 QR PNG files", async () => {
+  const directory = await Deno.makeTempDir({ prefix: "cose-cli-qr-" });
   try {
     for (const account of ["alice", "bob"]) {
       await succeeds(directory, [
@@ -993,7 +993,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
         "--public",
         `${account}-public.png`,
         "--output-format",
-        "aztec",
+        "qr",
       ]);
       assert.deepEqual(
         (await Deno.readFile(join(directory, `${account}-public.png`)))
@@ -1007,7 +1007,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
       "alice-private.cbor",
       "--out",
       "alice-exported.png",
-      "--output-format=aztec",
+      "--output-format=qr",
     ]);
     await succeeds(directory, [
       "encrypt",
@@ -1016,7 +1016,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
       "--recipient-public",
       "bob-public.png",
       "--text",
-      "Aztec CLI \u{1f30d}",
+      "QR CLI \u{1f30d}",
       "--reply-to-epoch",
       "1794700800",
       "--reply-to-id",
@@ -1024,7 +1024,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
       "--compression",
       "off",
       "--output-format",
-      "aztec",
+      "qr",
       "--out",
       "message.png",
     ]);
@@ -1041,7 +1041,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
     assert.deepEqual(
       JSON.parse(new TextDecoder().decode(decrypted.stdout)),
       {
-        data: "Aztec CLI \u{1f30d}",
+        data: "QR CLI \u{1f30d}",
         timestamp: JSON.parse(
           new TextDecoder().decode(decrypted.stdout),
         ).timestamp,
@@ -1067,7 +1067,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
       "--text",
       "replacement",
       "--output-format",
-      "aztec",
+      "qr",
       "--out",
       "message.png",
     ]);
@@ -1085,7 +1085,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
           "--public-format",
           "cose",
           "--output-format",
-          "aztec",
+          "qr",
         ],
         [
           "export-public",
@@ -1094,7 +1094,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
           "--out",
           "header.png",
           "--output-format",
-          "aztec",
+          "qr",
           "--subject",
           "not-for-image",
         ],
@@ -1105,7 +1105,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
           "--out",
           "encoding.png",
           "--output-format",
-          "aztec",
+          "qr",
           "--encoding",
           "2",
         ],
@@ -1118,7 +1118,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
           "--text",
           "headers",
           "--output-format",
-          "aztec",
+          "qr",
           "--fragment-size",
           "280",
           "--out",
@@ -1128,7 +1128,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
     ) assert.notEqual((await cli(directory, args)).code, 0);
 
     const wrapper = keyMap(
-      decodeAztecPng(await Deno.readFile(join(directory, "message.png"))),
+      decodeQrPng(await Deno.readFile(join(directory, "message.png"))),
     );
     const encrypted = byteString(wrapper.get(0));
     const tampered = array(encrypted, 96, 4);
@@ -1138,7 +1138,7 @@ Deno.test("CLI round-trips profile-1 and profile-2 Aztec PNG files", async () =>
     wrapper.set(0, await encodeCbor(new Tag(96, tampered)));
     await Deno.writeFile(
       join(directory, "tampered.png"),
-      (await encodeAztecPng(await encodeCbor(wrapper))).bytes,
+      (await encodeQrPng(await encodeCbor(wrapper))).bytes,
     );
     const failed = await cli(directory, [
       "decrypt",

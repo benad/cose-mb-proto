@@ -1,7 +1,4 @@
-import {
-  detectAndDecodeAztec,
-  encodeAztec,
-} from "@sythos/js_barcode_universal/aztec";
+import { detectAndDecodeQR, encodeQR } from "@sythos/js_barcode_universal/qr";
 import { binarize, LuminanceSource } from "@sythos/js_barcode_universal/image";
 import { toPNG, toPNGDataURI } from "@sythos/js_barcode_universal/render/png";
 
@@ -11,24 +8,24 @@ export interface RgbaImage {
   height: number;
 }
 
-export interface AztecPng {
+export interface QrPng {
   bytes: Uint8Array;
   dataUrl: string;
   width: number;
   height: number;
 }
 
-export const aztecEccPercent = 23;
-export const aztecScale = 5;
-export const aztecMargin = 4;
+export const qrEcc = "Q";
+export const qrScale = 5;
+export const qrMargin = 4;
 export const maxImageBytes = 16 * 1024 * 1024;
 export const maxImagePixels = 16 * 1024 * 1024;
 export const maxImageDimension = 8192;
 
 const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const renderOptions = {
-  scale: aztecScale,
-  margin: aztecMargin,
+  scale: qrScale,
+  margin: qrMargin,
   dark: "#000000",
   light: "#ffffff",
 };
@@ -56,17 +53,39 @@ export function validateImageDimensions(width: number, height: number): void {
   }
 }
 
-export function aztecMatrix(bytes: Uint8Array) {
+function bytesToLatin1(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+}
+
+function latin1ToBytes(text: string): Uint8Array {
+  return Uint8Array.from(text, (character, index) => {
+    const value = character.codePointAt(0);
+    if (value === undefined || value > 255) {
+      throw new Error(
+        `QR payload is not ISO-8859-1 binary data at character ${index}`,
+      );
+    }
+    return value;
+  });
+}
+
+export function qrMatrix(bytes: Uint8Array) {
   if (!bytes.length) throw new Error("Cannot encode an empty COSE_MB message");
   try {
-    return encodeAztec(bytes, { eccPercent: aztecEccPercent });
+    return encodeQR(bytesToLatin1(bytes), {
+      ecc: qrEcc,
+      charset: "iso-8859-1",
+      kanji: false,
+    });
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message.includes("payload does not fit")
+      (error.message.includes("too long") ||
+        error.message.includes("does not fit") ||
+        error.message.includes("exceed"))
     ) {
       throw new Error(
-        `COSE_MB payload (${bytes.length} bytes) does not fit the maximum 32-layer Aztec symbol at ${aztecEccPercent}% requested ECC (16,200 data bits after compaction and bit stuffing)`,
+        `COSE_MB payload (${bytes.length} bytes) does not fit a single version-40 QR image at error correction level Q (25%); QR image fragmentation is not implemented`,
         { cause: error },
       );
     }
@@ -74,16 +93,16 @@ export function aztecMatrix(bytes: Uint8Array) {
   }
 }
 
-export function aztecImageData(bytes: Uint8Array): RgbaImage {
-  const matrix = aztecMatrix(bytes);
-  const width = (matrix.width + aztecMargin * 2) * aztecScale;
-  const height = (matrix.height + aztecMargin * 2) * aztecScale;
+export function qrImageData(bytes: Uint8Array): RgbaImage {
+  const matrix = qrMatrix(bytes);
+  const width = (matrix.width + qrMargin * 2) * qrScale;
+  const height = (matrix.height + qrMargin * 2) * qrScale;
   const data = new Uint8ClampedArray(width * height * 4);
   data.fill(255);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const moduleX = Math.floor(x / aztecScale) - aztecMargin;
-      const moduleY = Math.floor(y / aztecScale) - aztecMargin;
+      const moduleX = Math.floor(x / qrScale) - qrMargin;
+      const moduleY = Math.floor(y / qrScale) - qrMargin;
       if (
         moduleX >= 0 && moduleX < matrix.width &&
         moduleY >= 0 && moduleY < matrix.height && matrix.get(moduleX, moduleY)
@@ -100,16 +119,16 @@ export function aztecImageData(bytes: Uint8Array): RgbaImage {
   return image;
 }
 
-export async function encodeAztecPng(bytes: Uint8Array): Promise<AztecPng> {
-  const matrix = aztecMatrix(bytes);
+export async function encodeQrPng(bytes: Uint8Array): Promise<QrPng> {
+  const matrix = qrMatrix(bytes);
   const image = {
-    width: (matrix.width + aztecMargin * 2) * aztecScale,
-    height: (matrix.height + aztecMargin * 2) * aztecScale,
+    width: (matrix.width + qrMargin * 2) * qrScale,
+    height: (matrix.height + qrMargin * 2) * qrScale,
   };
   if (
     image.width * image.height > maxImagePixels ||
     image.width > maxImageDimension || image.height > maxImageDimension
-  ) throw new Error("Encoded Aztec image exceeds the raster limit");
+  ) throw new Error("Encoded QR image exceeds the raster limit");
   const encoded = await toPNG(matrix, renderOptions);
   if (encoded.length > maxImageBytes) {
     throw new Error("Encoded PNG exceeds the supported image-size limit");
@@ -127,10 +146,10 @@ interface Point {
   y: number;
 }
 
-type AztecResult = {
-  format: string;
+type QrResult = {
+  text: string;
+  corners: Point[];
   bytes?: Uint8Array;
-  corners?: Point[];
 };
 
 function maskResult(image: RgbaImage, corners: Point[]): void {
@@ -158,34 +177,42 @@ function maskResult(image: RgbaImage, corners: Point[]): void {
   }
 }
 
-export function decodeAztecImage(image: RgbaImage): Uint8Array {
+export function decodeQrImage(image: RgbaImage): Uint8Array {
   validateRgbaImage(image);
   const working: RgbaImage = {
     data: new Uint8ClampedArray(image.data),
     width: image.width,
     height: image.height,
   };
-  const detect = (candidate: RgbaImage): AztecResult | undefined => {
+  const detect = (candidate: RgbaImage): QrResult[] => {
     const source = LuminanceSource.fromImageData(candidate);
     for (const luminance of [source, source.invert()]) {
       for (const mode of ["auto", "global"] as const) {
         try {
-          const result = detectAndDecodeAztec(binarize(luminance, mode));
-          if (result?.bytes instanceof Uint8Array) {
-            return { ...result, format: "aztec" };
+          const results = detectAndDecodeQR(binarize(luminance, mode));
+          if (results.length) {
+            return results.map((result) => ({
+              ...result,
+              bytes: latin1ToBytes(result.text),
+            }));
           }
         } catch {
-          // No validated Aztec candidate in this thresholding pass.
+          // No validated QR candidate in this thresholding pass.
         }
       }
     }
-    return undefined;
+    return [];
   };
   const first = detect(working);
-  if (!first?.bytes) throw new Error("No Aztec code found in image");
-  if (first.corners?.length) {
-    maskResult(working, first.corners);
-    if (detect(working)) throw new Error("Image contains multiple Aztec codes");
+  if (!first.length) throw new Error("No QR code found in image");
+  if (first.length > 1) throw new Error("Image contains multiple QR codes");
+  const [result] = first;
+  if (!result.bytes) throw new Error("QR code does not contain binary data");
+  if (result.corners.length) {
+    maskResult(working, result.corners);
+    if (detect(working).length) {
+      throw new Error("Image contains multiple QR codes");
+    }
   }
-  return new Uint8Array(first.bytes);
+  return new Uint8Array(result.bytes);
 }

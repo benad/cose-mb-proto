@@ -725,9 +725,9 @@ for (
     }
   });
 
-  Deno.test(`${name}: Aztec file paste drop preview and CLI interoperability`, async () => {
+  Deno.test(`${name}: QR file paste drop preview and CLI interoperability`, async () => {
     const directory = await Deno.makeTempDir({
-      prefix: `cose-${name}-aztec-`,
+      prefix: `cose-${name}-qr-`,
     });
     const browser = await engine.connect(endpoint);
     const context = await browser.newContext({ acceptDownloads: true });
@@ -793,10 +793,10 @@ for (
       await Deno.writeFile(path("alice-private.cbor"), alice, { mode: 0o600 });
 
       await tab(page, "export");
-      await page.locator("#export-output-format").selectOption("aztec");
+      await page.locator("#export-output-format").selectOption("qr");
       assert(await page.locator("#export-transport").isHidden());
       await submit(page, "export");
-      const publicPreview = page.locator("#public-output img.aztec-preview");
+      const publicPreview = page.locator("#public-output img.qr-preview");
       await publicPreview.waitFor();
       const [publicDownload] = await Promise.all([
         page.waitForEvent("download"),
@@ -815,7 +815,7 @@ for (
         "--public",
         path("bob-public.png"),
         "--output-format",
-        "aztec",
+        "qr",
       ]);
       const bob = await Deno.readFile(path("bob-private.cbor"));
       const bobBase64 = toBase64(bob);
@@ -825,17 +825,17 @@ for (
         path("bob-public.png"),
       );
       await page.locator("#encrypt-recipient-image-status").filter({
-        hasText: "Aztec code loaded",
+        hasText: "QR code loaded",
       }).waitFor();
       await page.locator("#encrypt-message").fill(
-        "Browser to CLI Aztec \u{1f30d}",
+        "Browser to CLI QR \u{1f30d}",
       );
-      await page.locator("#encrypt-output-format").selectOption("aztec");
+      await page.locator("#encrypt-output-format").selectOption("qr");
       assert(
         await page.locator("#encrypt [data-c1-transport]").first().isHidden(),
       );
       await submit(page, "encrypt");
-      await page.locator("#encrypted-output img.aztec-preview").waitFor();
+      await page.locator("#encrypted-output img.qr-preview").waitFor();
       const [messageDownload] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("#encrypted-output a[download]").click(),
@@ -854,7 +854,7 @@ for (
           "--json",
         ]),
       );
-      assert.equal(recovered.data, "Browser to CLI Aztec \u{1f30d}");
+      assert.equal(recovered.data, "Browser to CLI QR \u{1f30d}");
 
       await tab(page, "decrypt");
       await page.locator("#decrypt-private").fill(bobBase64);
@@ -864,16 +864,16 @@ for (
         "drop",
       );
       await page.locator("#decrypt-sender-image-status").filter({
-        hasText: "Aztec code loaded",
+        hasText: "QR code loaded",
       }).waitFor();
       await dispatchImage("#decrypt-message", path("message.png"), "paste");
       await page.locator("#decrypt-message-image-status").filter({
-        hasText: "Aztec code loaded",
+        hasText: "QR code loaded",
       }).waitFor();
       await submit(page, "decrypt");
       assert(
         (await page.locator("#decrypted-output").textContent())?.includes(
-          "Message:\nBrowser to CLI Aztec \u{1f30d}",
+          "Message:\nBrowser to CLI QR \u{1f30d}",
         ),
       );
 

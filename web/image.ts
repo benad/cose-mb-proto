@@ -1,8 +1,8 @@
 import {
-  decodeAztecImage,
+  decodeQrImage,
   maxImageBytes,
   validateImageDimensions,
-} from "../aztec.ts";
+} from "../qr.ts";
 
 async function loadImage(blob: Blob): Promise<ImageBitmap | HTMLImageElement> {
   if ("createImageBitmap" in globalThis) {
@@ -33,7 +33,7 @@ async function loadImage(blob: Blob): Promise<ImageBitmap | HTMLImageElement> {
   return image;
 }
 
-export async function decodeBrowserAztec(blob: Blob): Promise<Uint8Array> {
+export async function decodeBrowserQr(blob: Blob): Promise<Uint8Array> {
   if (blob.size > maxImageBytes) {
     throw new Error("Image exceeds the supported file-size limit");
   }
@@ -52,5 +52,5 @@ export async function decodeBrowserAztec(blob: Blob): Promise<Uint8Array> {
   if (!context) throw new Error("A 2D canvas context is required");
   context.drawImage(decoded, 0, 0);
   if (decoded instanceof ImageBitmap) decoded.close();
-  return decodeAztecImage(context.getImageData(0, 0, width, height));
+  return decodeQrImage(context.getImageData(0, 0, width, height));
 }
