@@ -1,5 +1,12 @@
 import { fileURLToPath } from "node:url";
 
+const supportedEngines = ["podman", "docker"] as const;
+type ContainerEngine = (typeof supportedEngines)[number];
+
+function isContainerEngine(value: string): value is ContainerEngine {
+  return supportedEngines.some((engine) => engine === value);
+}
+
 async function command(program: string, args: string[]): Promise<string> {
   const result = await new Deno.Command(program, {
     args,
@@ -14,8 +21,16 @@ async function command(program: string, args: string[]): Promise<string> {
   return new TextDecoder().decode(result.stdout).trim();
 }
 
+const engineArg = Deno.args[0] ?? "podman";
+if (!isContainerEngine(engineArg)) {
+  throw new Error(
+    `Unsupported container engine "${engineArg}". Use podman or docker.`,
+  );
+}
+const engine: ContainerEngine = engineArg;
+
 await command("deno", ["task", "check:web"]);
-await command("docker", [
+await command(engine, [
   "build",
   "--quiet",
   "--file",
@@ -26,7 +41,7 @@ await command("docker", [
 ]);
 const html = fileURLToPath(new URL("out/cose-mb.html", import.meta.url));
 await Deno.stat(html);
-const container = await command("docker", [
+const container = await command(engine, [
   "create",
   "--init",
   "--shm-size=512m",
@@ -37,11 +52,11 @@ const container = await command("docker", [
   "cose-mb-proto-browser-tests:1.64.1",
 ]);
 if (!/^[a-f0-9]{64}$/.test(container)) {
-  throw new Error("Unexpected Docker container ID");
+  throw new Error(`Unexpected ${engine} container ID`);
 }
 try {
-  await command("docker", ["start", container]);
-  const address = await command("docker", ["port", container, "3000/tcp"]);
+  await command(engine, ["start", container]);
+  const address = await command(engine, ["port", container, "3000/tcp"]);
   if (!/^127\.0\.0\.1:\d+$/.test(address)) {
     throw new Error("Unexpected browser server address");
   }
@@ -59,7 +74,7 @@ try {
         throw error;
       }
       if (
-        await command("docker", [
+        await command(engine, [
           "inspect",
           "--format",
           "{{.State.Running}}",
@@ -67,7 +82,7 @@ try {
         ]) !== "true"
       ) {
         throw new Error(
-          `Browser server stopped: ${await command("docker", [
+          `Browser server stopped: ${await command(engine, [
             "logs",
             container,
           ])}`,
@@ -99,5 +114,5 @@ try {
   });
   if (!(await child.output()).success) throw new Error("Browser tests failed");
 } finally {
-  await command("docker", ["rm", "--force", container]);
+  await command(engine, ["rm", "--force", container]);
 }
